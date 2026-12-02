@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .env
 .env.*
+.DS_Store
 # Downloaded corpus and model/index caches are rebuilt locally.
 data/raw/
 data/cache/
