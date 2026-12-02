@@ -64,7 +64,17 @@ uv run eval
 
 ## Results
 
-_TODO: table for all three configurations._
+Output of `uv run eval` on an M1 Pro (30 questions, 403 chunks):
+
+| Configuration | hit@5 | MRR@10 |
+| --- | --- | --- |
+| 1. Dense (bge-m3) | 0.900 | 0.782 |
+
+_Configurations 2 (hybrid) and 3 (hybrid + reranker) are still to come._
+
+The dense model is [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) (MIT
+licence), pinned to revision `5617a9f`. It is downloaded on the first run
+(about 2.3 GB) into the Hugging Face cache, never into this repo.
 
 ## What I learned
 

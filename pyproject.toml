@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "Measuring retrieval quality step by step on Swedish work-environment regulations (AFS)"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "numpy==2.5.5",
+    "sentence-transformers==6.3.0",
+    "torch==2.15.0",
+]
 
 [project.scripts]
 ingest = "rag_eval_lab.ingest:main"
@@ -21,6 +25,16 @@ dev = [
 
 [tool.uv]
 exclude-newer = "7 days"
+
+# CI runs on Linux without a GPU: take torch's CPU-only build there, which
+# avoids about 3 GB of NVIDIA packages. macOS keeps the PyPI build (MPS).
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

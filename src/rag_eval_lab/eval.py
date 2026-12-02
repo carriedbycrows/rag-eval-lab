@@ -8,10 +8,11 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
+from rag_eval_lab.retrievers import Retriever, dense
+
 CHUNKS_PATH = Path("data/chunks.jsonl")
 QUESTIONS_PATH = Path("eval/questions.jsonl")
 
-Retriever = Callable[[str], list[str]]
 Config = Callable[[list[dict]], Retriever]
 
 
@@ -53,12 +54,12 @@ def score(retriever: Retriever, questions: list[dict]) -> dict[str, float]:
 
 
 def stub(chunks: list[dict]) -> Retriever:
-    """Retrieves nothing: the baseline every real configuration must beat."""
+    """Retrieves nothing: the floor every real configuration must beat (scores 0)."""
     return lambda question: []
 
 
 CONFIGS: dict[str, Config] = {
-    "Stub (retrieves nothing)": stub,
+    "1. Dense (bge-m3)": dense,
 }
 
 
