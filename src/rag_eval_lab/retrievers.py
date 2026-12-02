@@ -1,5 +1,6 @@
 """Retrieval configurations: each builds a retriever from the chunks once."""
 
+import functools
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -16,6 +17,7 @@ Retriever = Callable[[str], list[str]]  # question -> chunk ids, best first
 Encoder = Callable[[list[str]], np.ndarray]  # texts -> L2-normalised vectors
 
 
+@functools.cache  # load the model once per run, even when several configurations use it
 def bge_m3_encoder() -> Encoder:
     from sentence_transformers import SentenceTransformer  # slow import; only when used
 
@@ -42,18 +44,24 @@ def dense(
     return retrieve
 
 
-TOKEN_RE = re.compile(r"\d+:\d+|\d+|[^\W\d_]+")  # "2023:3", "12", words incl. åäö
+# "2023:3" and "1:12" stay whole; "Bas-P" and "0,35" split in two; "§" is dropped.
+TOKEN_RE = re.compile(r"\d+:\d+|\d+|[^\W\d_]+")
 
 
 def tokenize(text: str) -> list[str]:
-    # shortcut: no Swedish stemming or compound splitting; add one if BM25 misses inflections
+    # shortcut: no Swedish stemming or compound splitting; add an analyser if BM25
+    # should match inflected forms (decide before looking at eval results)
     return TOKEN_RE.findall(text.lower())
 
 
 def bm25(
     chunks: list[dict], depth: int = TOP_K, k1: float = 1.5, b: float = 0.75
 ) -> Retriever:
-    """Okapi BM25 over the chunk text, with its standard k1 and b."""
+    """Okapi BM25 over the chunk text, with its standard k1 and b.
+
+    A word repeated in the question counts once. Chunks sharing no word with
+    the question are left out, so they can't gain rank credit in a fusion.
+    """
     ids = [c["id"] for c in chunks]
     docs = [Counter(tokenize(c["text"])) for c in chunks]
     lengths = np.array([sum(d.values()) for d in docs], dtype=float)
@@ -69,7 +77,8 @@ def bm25(
             idf = np.log((n - df[term] + 0.5) / (df[term] + 0.5) + 1)
             tf = np.array([d[term] for d in docs], dtype=float)
             scores += idf * tf * (k1 + 1) / (tf + norm)
-        return [ids[i] for i in np.argsort(-scores, kind="stable")[:depth]]
+        order = np.argsort(-scores, kind="stable")
+        return [ids[i] for i in order[:depth] if scores[i] > 0]
 
     return retrieve
 

@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from rag_eval_lab import retrievers
 from rag_eval_lab.retrievers import TOP_K, bm25, dense, hybrid, rrf, tokenize
 
 WORDS = ["brand", "dörr", "ramp", "rast"]
@@ -126,3 +127,27 @@ def test_bm25_prefers_the_shorter_chunk_when_term_counts_tie():
         chunk("short", "jourrum text"),
     ]
     assert bm25(chunks)("jourrum")[0] == "short"
+
+
+def test_bm25_ranks_only_chunks_that_share_a_term_with_the_question():
+    chunks = [chunk("a", "rast"), chunk("b", "jourrum"), chunk("c", "ramp")]
+    assert bm25(chunks, depth=3)("jourrum") == ["b"]
+
+
+def test_hybrid_fuses_every_chunk_from_both_rankings(monkeypatch):
+    # Fusing only each list's top 10 changes the reported result, so pin it.
+    depths = {}
+
+    def fake_dense(chunks, encode=None, depth=TOP_K):
+        depths["dense"] = depth
+        return lambda question: []
+
+    def fake_bm25(chunks, depth=TOP_K):
+        depths["bm25"] = depth
+        return lambda question: []
+
+    monkeypatch.setattr(retrievers, "dense", fake_dense)
+    monkeypatch.setattr(retrievers, "bm25", fake_bm25)
+    chunks = [chunk(f"c{i}", "x") for i in range(TOP_K + 5)]
+    retrievers.hybrid(chunks, encode=fake_encode)
+    assert depths == {"dense": TOP_K + 5, "bm25": TOP_K + 5}
