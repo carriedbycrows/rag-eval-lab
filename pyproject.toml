@@ -7,6 +7,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = []
 
 [project.scripts]
+ingest = "rag_eval_lab.ingest:main"
 eval = "rag_eval_lab.eval:main"
 
 [dependency-groups]
