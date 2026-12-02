@@ -96,4 +96,19 @@ reranker.
 
 ## What I learned
 
-_TODO._
+I started this knowing little more than what RAG stands for.
+
+- The first step of RAG is finding the right paragraph, before any AI writes
+  an answer. You can measure that step, and the numbers didn't go the way I
+  expected.
+- Meaning-based search (dense) was good with everyday Swedish and bad with
+  numbers. It mixed up AFS 2023:2 and AFS 2023:3. Keyword search (BM25) only
+  finds exact words, so "kontoret" never matched "kontor" in the regulation.
+- I expected two search methods together to beat one. They didn't. Adding BM25
+  to dense dropped hit@5 from 0.90 to 0.67, because small words like "får" and
+  "på" pushed unrelated paragraphs up the keyword list.
+- The reranker reads the question and each paragraph together. It got the best
+  score (0.97), but a full run took several times longer.
+- Retrieval never says "I don't know". I asked a nonsense question about onions
+  and still got five confident answers. Give those to an AI and you get an
+  answer with sources that don't back it up.
