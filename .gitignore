@@ -7,3 +7,6 @@ __pycache__/
 # Downloaded corpus and model/index caches are rebuilt locally.
 data/raw/
 data/cache/
+# The bramblestack Engineering Foundation skill is private: installed locally by
+# the starter kit, never published with this repo.
+.claude/skills/bramblestack-engineering/
