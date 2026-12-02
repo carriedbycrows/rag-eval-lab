@@ -13,6 +13,7 @@ dependencies = [
 [project.scripts]
 ingest = "rag_eval_lab.ingest:main"
 eval = "rag_eval_lab.eval:main"
+ask = "rag_eval_lab.ask:main"
 
 [dependency-groups]
 dev = [

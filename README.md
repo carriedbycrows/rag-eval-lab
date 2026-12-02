@@ -59,8 +59,14 @@ me.
 uv sync
 ./scripts/download-corpus.sh   # fetch the pages into data/raw/ (not committed)
 uv run ingest                  # data/chunks.jsonl and data/chunk-index.md
-uv run eval
+uv run eval                    # the results table, about 9 minutes
+uv run ask                     # type a question, see what each method finds
 ```
+
+`uv run ask` loads the models once (about a minute), then shows the top 5
+paragraphs from BM25, dense, hybrid and hybrid + reranker for each question
+you type. Type an eval id such as `q14` to run that question with its right
+answer marked ✓.
 
 ## Results
 
