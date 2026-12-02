@@ -39,6 +39,19 @@ out, because one of them quotes a SIS standard that is under copyright.
 IDs like `afs-2023-12:kap3:49§` (`afs-2023-1:5§` for regulations without
 chapters). See [data/chunk-index.md](data/chunk-index.md).
 
+## Eval set
+
+[eval/questions.jsonl](eval/questions.jsonl): 30 Swedish questions, each with
+the chunk ID(s) that answer it. 12 are `exact` (they cite a § number or a
+defined term) and 18 are `paraphrase` (everyday wording, little overlap with
+the regulation's own words). They are spread over all four regulations, and 4
+need two chunks.
+
+The questions were drafted by Gemini from the chunks, using
+[eval/gemini-prompt.md](eval/gemini-prompt.md). They were then checked by
+script (every expected ID exists, every evidence quote is in its chunk) and by
+reading each chunk that could compete with the expected one.
+
 ## Run it
 
 ```bash
