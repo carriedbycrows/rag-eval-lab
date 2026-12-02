@@ -70,16 +70,23 @@ Output of `uv run eval` on an M1 Pro (30 questions, 403 chunks):
 | --- | --- | --- |
 | 1. Dense (bge-m3) | 0.900 | 0.782 |
 | 2. Hybrid (BM25 + dense, RRF) | 0.667 | 0.495 |
-
-_Configuration 3 (hybrid + reranker) is still to come._
+| 3. Hybrid + reranker (bge-reranker-v2-m3) | 0.967 | 0.830 |
 
 BM25 is plain Okapi BM25 (k1 1.5, b 0.75) on lowercased words and numbers,
 with no Swedish stemming or compound splitting. RRF uses k=60 with equal
 weight for both lists, fused over every chunk.
 
-The dense model is [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) (MIT
-licence), pinned to revision `5617a9f`. It is downloaded on the first run
-(about 2.3 GB) into the Hugging Face cache, never into this repo.
+The reranker re-scores hybrid's top 50 candidates (a depth fixed before any
+results were seen) and keeps the best 10.
+
+Models, both pinned to an exact revision and downloaded on the first run into
+the Hugging Face cache, never into this repo:
+
+- dense: [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3), MIT, revision `5617a9f`, about 2.3 GB
+- reranker: [BAAI/bge-reranker-v2-m3](https://huggingface.co/BAAI/bge-reranker-v2-m3), Apache-2.0, revision `953dc6f`, about 2.1 GB
+
+A full `uv run eval` takes about 9 minutes on an M1 Pro, most of it the
+reranker.
 
 ## What I learned
 

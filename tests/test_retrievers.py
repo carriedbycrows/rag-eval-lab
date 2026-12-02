@@ -3,7 +3,16 @@
 import numpy as np
 
 from rag_eval_lab import retrievers
-from rag_eval_lab.retrievers import TOP_K, bm25, dense, hybrid, rrf, tokenize
+from rag_eval_lab.retrievers import (
+    RERANK_DEPTH,
+    TOP_K,
+    bm25,
+    dense,
+    hybrid,
+    reranked_hybrid,
+    rrf,
+    tokenize,
+)
 
 WORDS = ["brand", "dörr", "ramp", "rast"]
 
@@ -151,3 +160,44 @@ def test_hybrid_fuses_every_chunk_from_both_rankings(monkeypatch):
     chunks = [chunk(f"c{i}", "x") for i in range(TOP_K + 5)]
     retrievers.hybrid(chunks, encode=fake_encode)
     assert depths == {"dense": TOP_K + 5, "bm25": TOP_K + 5}
+
+
+def fake_rerank(question: str, texts: list[str]) -> np.ndarray:
+    """Scores a text by how often it says "nödsignal": a stand-in cross-encoder."""
+    return np.array([t.count("nödsignal") for t in texts], dtype=float)
+
+
+def test_hybrid_can_return_more_candidates_for_reranking():
+    chunks = [chunk(f"c{i}", "brand " * (i + 1)) for i in range(TOP_K + 5)]
+    assert (
+        len(hybrid(chunks, encode=fake_encode, depth=TOP_K + 5)("brand")) == TOP_K + 5
+    )
+
+
+def test_reranker_reorders_hybrid_candidates_by_its_own_score():
+    chunks = [chunk(f"c{i}", "brand " * (20 - i)) for i in range(TOP_K)]
+    chunks.append(chunk("best", "brand nödsignal nödsignal"))  # hybrid ranks it low
+    ranked = reranked_hybrid(chunks, encode=fake_encode, rerank=fake_rerank)("brand")
+    assert ranked[0] == "best"
+    assert len(ranked) == TOP_K
+
+
+def test_reranker_only_sees_the_top_hybrid_candidates():
+    seen: list[int] = []
+
+    def counting_rerank(question: str, texts: list[str]) -> np.ndarray:
+        seen.append(len(texts))
+        return fake_rerank(question, texts)
+
+    chunks = [
+        chunk(f"c{i}", "brand " * (RERANK_DEPTH + 20 - i))
+        for i in range(RERANK_DEPTH + 20)
+    ]
+    chunks.append(
+        chunk("unseen", "nödsignal")
+    )  # neither dense nor BM25 match "brand" here
+    ranked = reranked_hybrid(chunks, encode=fake_encode, rerank=counting_rerank)(
+        "brand"
+    )
+    assert seen == [RERANK_DEPTH]
+    assert "unseen" not in ranked

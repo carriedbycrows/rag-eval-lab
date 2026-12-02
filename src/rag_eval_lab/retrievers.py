@@ -12,9 +12,13 @@ TOP_K = 10  # MRR@10 is the deepest metric, so no configuration needs more
 # Pinned to an exact revision so a model update can't silently change results.
 DENSE_MODEL = "BAAI/bge-m3"
 DENSE_REVISION = "5617a9f61b028005a4858fdac845db406aefb181"
+RERANK_MODEL = "BAAI/bge-reranker-v2-m3"
+RERANK_REVISION = "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+RERANK_DEPTH = 50  # hybrid candidates the cross-encoder re-scores; fixed up front
 
 Retriever = Callable[[str], list[str]]  # question -> chunk ids, best first
 Encoder = Callable[[list[str]], np.ndarray]  # texts -> L2-normalised vectors
+Reranker = Callable[[str, list[str]], np.ndarray]  # question, texts -> relevance
 
 
 @functools.cache  # load the model once per run, even when several configurations use it
@@ -92,12 +96,44 @@ def rrf(rankings: list[list[str]], k: int = 60) -> list[str]:
     return sorted(scores, key=lambda chunk_id: -scores[chunk_id])
 
 
-def hybrid(chunks: list[dict], encode: Encoder | None = None) -> Retriever:
+def hybrid(
+    chunks: list[dict], encode: Encoder | None = None, depth: int = TOP_K
+) -> Retriever:
     """BM25 and dense, each ranking every chunk, merged with RRF."""
     by_dense = dense(chunks, encode, depth=len(chunks))
     by_bm25 = bm25(chunks, depth=len(chunks))
 
     def retrieve(question: str) -> list[str]:
-        return rrf([by_dense(question), by_bm25(question)])[:TOP_K]
+        return rrf([by_dense(question), by_bm25(question)])[:depth]
+
+    return retrieve
+
+
+@functools.cache
+def bge_reranker() -> Reranker:
+    from sentence_transformers import CrossEncoder  # slow import; only when used
+
+    model = CrossEncoder(RERANK_MODEL, revision=RERANK_REVISION)
+
+    def rerank(question: str, texts: list[str]) -> np.ndarray:
+        return model.predict([(question, t) for t in texts], batch_size=8)
+
+    return rerank
+
+
+def reranked_hybrid(
+    chunks: list[dict],
+    encode: Encoder | None = None,
+    rerank: Reranker | None = None,
+) -> Retriever:
+    """Hybrid's top RERANK_DEPTH candidates, re-scored by a cross-encoder."""
+    rerank = rerank or bge_reranker()
+    candidates_for = hybrid(chunks, encode, depth=RERANK_DEPTH)
+    text = {c["id"]: c["text"] for c in chunks}
+
+    def retrieve(question: str) -> list[str]:
+        candidates = candidates_for(question)
+        scores = rerank(question, [text[c] for c in candidates])
+        return [candidates[i] for i in np.argsort(-scores, kind="stable")[:TOP_K]]
 
     return retrieve
