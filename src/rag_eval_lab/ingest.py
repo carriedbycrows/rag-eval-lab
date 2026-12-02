@@ -36,7 +36,8 @@ VOID_TAGS = {
 # Buttons are UI labels; figures hold copyrighted illustrations. Tables are kept:
 # on av.se they sit only inside the popup dialog markup.
 SKIP_TAGS = {"button", "figure", "script", "style"}
-HEADING_TAGS = {"h2", "h3", "h4"}
+SKIP_CLASSES = {"provisioncmsurl"}  # "Stöd och verktyg" links to the website
+HEADING_TAGS = {"h2", "h3", "h4", "h5", "h6"}
 BLOCK_TAGS = {"p", "li", "div", "tr", "table", "ol", "ul"}
 
 CHAPTER_RE = re.compile(r"^(\d+)\s*kap\.")
@@ -76,10 +77,13 @@ class _Parser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in VOID_TAGS:
+            if tag == "br":
+                self.handle_data("\n")
             return
         a = dict(attrs)
         classes = set((a.get("class") or "").split())
-        self.stack.append((tag, tag in SKIP_TAGS, "rules" in classes))
+        skip = tag in SKIP_TAGS or bool(classes & SKIP_CLASSES)
+        self.stack.append((tag, skip, "rules" in classes))
         if not self._inside(2) or self._inside(1):
             return
         if tag in HEADING_TAGS:

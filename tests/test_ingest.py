@@ -18,7 +18,11 @@ CHAPTERED = """
 <h3 id="1kapdef">Definitioner</h3>
 <span id="1kapdef2a§" class="section-sign">2 a&nbsp;§</span>
 <div class="paragraph"><p>Med <em>arbetsplats</em> avses varje plats där arbete utförs.</p></div>
+<div class="paragraph"><p>Mer finns i standarden<br>SS-EN&nbsp;1838:2013.</p></div>
 <h2 id="2kap">2&nbsp;kap. Klimat</h2>
+<span class="provisioncmsurl"><a href="/stod" class="arrow">Stöd och verktyg: Klimat på jobbet</a></span>
+<h4 id="2kaptemp">Temperatur</h4>
+<h5 id="2kaptempinne">Inomhus</h5>
 <span id="2kap1§" class="section-sign">1&nbsp;§</span>
 <div class="paragraph"><p>Temperaturen ska vara lämplig.</p></div>
 <div class="paragraph"><div class="provision__dialog-wrapper"><button class="provision__closedialog">Stäng</button>
@@ -116,3 +120,27 @@ def test_duplicate_section_ids_fail_loudly():
 def test_page_without_rules_fails_loudly():
     with pytest.raises(ValueError, match="no paragraphs"):
         parse_chunks("afs-2023-1", "<html><body>Sidan finns inte</body></html>")
+
+
+def test_deepest_heading_names_the_next_section_and_never_trails_the_previous_one():
+    chunks = by_id(parse_chunks("afs-2023-12", CHAPTERED))
+    assert chunks["afs-2023-12:kap2:1§"]["heading"] == "Inomhus"
+    assert not chunks["afs-2023-12:kap1:2a§"]["text"].endswith(
+        ("Temperatur", "Inomhus")
+    )
+
+
+def test_support_links_from_the_website_are_dropped():
+    all_text = " ".join(c["text"] for c in parse_chunks("afs-2023-12", CHAPTERED))
+    assert "Stöd och verktyg" not in all_text
+
+
+def test_line_breaks_inside_a_paragraph_keep_words_apart():
+    text = by_id(parse_chunks("afs-2023-12", CHAPTERED))["afs-2023-12:kap1:2a§"]["text"]
+    assert "standarden\nSS-EN 1838:2013." in text
+
+
+def test_unexpected_section_sign_fails_loudly():
+    html = '<div class="rules"><span class="section-sign">§ 1</span><p>x</p></div>'
+    with pytest.raises(ValueError, match="unexpected section sign"):
+        parse_chunks("afs-2023-1", html)
