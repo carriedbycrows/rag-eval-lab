@@ -49,8 +49,9 @@ need two chunks.
 
 The questions were drafted by Gemini from the chunks, using
 [eval/gemini-prompt.md](eval/gemini-prompt.md). They were then checked by
-script (every expected ID exists, every evidence quote is in its chunk) and by
-reading each chunk that could compete with the expected one.
+script (every expected ID exists, every evidence quote is in its chunk), by
+reading each chunk that could compete with the expected one, and reviewed by
+me.
 
 ## Run it
 
