@@ -69,8 +69,13 @@ Output of `uv run eval` on an M1 Pro (30 questions, 403 chunks):
 | Configuration | hit@5 | MRR@10 |
 | --- | --- | --- |
 | 1. Dense (bge-m3) | 0.900 | 0.782 |
+| 2. Hybrid (BM25 + dense, RRF) | 0.667 | 0.495 |
 
-_Configurations 2 (hybrid) and 3 (hybrid + reranker) are still to come._
+_Configuration 3 (hybrid + reranker) is still to come._
+
+BM25 is plain Okapi BM25 (k1 1.5, b 0.75) on lowercased words and numbers,
+with no Swedish stemming or compound splitting. RRF uses k=60 with equal
+weight for both lists, fused over every chunk.
 
 The dense model is [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) (MIT
 licence), pinned to revision `5617a9f`. It is downloaded on the first run

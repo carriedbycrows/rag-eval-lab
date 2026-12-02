@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from rag_eval_lab.retrievers import TOP_K, dense
+from rag_eval_lab.retrievers import TOP_K, bm25, dense, hybrid, rrf, tokenize
 
 WORDS = ["brand", "dörr", "ramp", "rast"]
 
@@ -49,3 +49,80 @@ def test_dense_encodes_the_corpus_once_not_per_question():
     retrieve("brand")
     retrieve("ramp")
     assert calls == [2, 1, 1]
+
+
+def test_dense_can_rank_every_chunk_for_fusion():
+    chunks = [chunk(f"c{i}", "brand " * (i + 1)) for i in range(TOP_K + 5)]
+    assert (
+        len(dense(chunks, encode=fake_encode, depth=len(chunks))("brand")) == TOP_K + 5
+    )
+
+
+def test_tokenize_keeps_swedish_words_and_regulation_numbers():
+    assert tokenize("AFS 2023:3, 8 kap. 2 §. Åtgärder för Rökfria rum") == [
+        "afs",
+        "2023:3",
+        "8",
+        "kap",
+        "2",
+        "åtgärder",
+        "för",
+        "rökfria",
+        "rum",
+    ]
+
+
+def test_bm25_weights_a_rare_term_above_a_repeated_common_one():
+    # Without IDF, three matches of a common word would beat one rare match.
+    chunks = [
+        chunk("rare", "jourrum x y z"),
+        chunk("repeated", "arbetsgivaren arbetsgivaren arbetsgivaren w"),
+        *(chunk(f"filler{i}", "arbetsgivaren p q r") for i in range(3)),
+    ]
+    assert bm25(chunks)("arbetsgivaren jourrum")[0] == "rare"
+
+
+def test_bm25_tells_regulations_apart_by_number():
+    chunks = [
+        chunk("a2", "AFS 2023:2, 8 kap. 1 §. Allmänt om minderåriga"),
+        chunk("a3", "AFS 2023:3, 8 kap. 2 §. Identifiera och bedöma risker"),
+    ]
+    assert bm25(chunks)("Vad gäller enligt AFS 2023:3 8 kap. 2 §?")[0] == "a3"
+
+
+def test_bm25_returns_at_most_top_k_ids():
+    chunks = [chunk(f"c{i}", f"brand {i}") for i in range(TOP_K + 5)]
+    assert len(bm25(chunks)("brand")) == TOP_K
+
+
+def test_rrf_sums_reciprocal_ranks_across_lists():
+    # b: 1/(60+2) + 1/(60+1) beats a: 1/(60+1) and c: 1/(60+2)
+    assert rrf([["a", "b"], ["b", "c"]], k=60) == ["b", "a", "c"]
+
+
+def test_rrf_ranks_a_first_place_above_a_second_place():
+    assert rrf([["a", "b"], ["c", "d"]], k=60) == ["a", "c", "b", "d"]
+
+
+def test_hybrid_surfaces_a_chunk_only_bm25_finds():
+    chunks = [
+        chunk("dense-only", "brand brand brand"),
+        chunk("neither", "rast"),  # ahead of bm25-only, so dense alone ranks it 2nd
+        chunk("bm25-only", "AFS 2023:3 nödsignal"),
+    ]
+    ranked = hybrid(chunks, encode=fake_encode)("brand nödsignal 2023:3")
+    assert set(ranked[:2]) == {"dense-only", "bm25-only"}
+
+
+def test_hybrid_returns_at_most_top_k_ids():
+    chunks = [chunk(f"c{i}", "brand " * (i + 1)) for i in range(TOP_K + 5)]
+    assert len(hybrid(chunks, encode=fake_encode)("brand")) == TOP_K
+
+
+def test_bm25_prefers_the_shorter_chunk_when_term_counts_tie():
+    # "long" is listed first, so a tie would pick it.
+    chunks = [
+        chunk("long", "jourrum " + "text " * 30),
+        chunk("short", "jourrum text"),
+    ]
+    assert bm25(chunks)("jourrum")[0] == "short"
