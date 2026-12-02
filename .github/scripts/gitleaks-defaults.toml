@@ -1,0 +1,6 @@
+# gitleaks' own rules and nothing else (bramblestack Engineering Foundation,
+# v2.1.10, AC-103). CI, the pre-push hook and scanners-still-catch.sh pass this
+# with --config, so a .gitleaks.toml in the repo can't change what is scanned.
+# A real false positive is gitleaks' inline allow comment, naming an ADR.
+[extend]
+useDefault = true

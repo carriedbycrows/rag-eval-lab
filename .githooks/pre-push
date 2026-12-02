@@ -1,0 +1,113 @@
+#!/bin/sh
+# Pre-push hook: the same lint and security scans as CI, then the tests that run
+# on this machine (bramblestack Engineering Foundation, CI cost discipline).
+# A missing tool fails the push with a clear message, never a skip. CI on the
+# pull request stays the final judge.
+#
+# Turn it on once per clone: git config core.hooksPath .githooks
+# git passes the remote name and URL as arguments, and one line per pushed ref
+# on stdin: <local ref> <local sha> <remote ref> <remote sha>.
+
+set -u
+
+# git runs hooks with GIT_DIR and friends set; a test that runs git in a temp
+# folder would inherit them and act on this repository. Every command below
+# runs from the repository root and finds the repository from there (a .git
+# file, as in a worktree, works; a push with --git-dir elsewhere doesn't).
+for name in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do
+    unset "$name"
+done
+
+# Semgrep lives in its own locked project (tools/scanners/pyproject.toml). Both
+# folders go ahead of the machine's own PATH, so a tool installed elsewhere on
+# the machine never runs in place of a locked one; the project's comes first.
+if [ -d tools/scanners/.venv/bin ]; then
+    PATH="$PWD/tools/scanners/.venv/bin:$PATH"
+    export PATH
+fi
+if [ -d .venv/bin ]; then
+    PATH="$PWD/.venv/bin:$PATH"
+    export PATH
+fi
+
+missing=0
+for tool in ruff mypy pytest gitleaks semgrep osv-scanner zizmor; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "pre-push: $tool not found; install it (see DEVELOPMENT.md)" >&2
+        missing=1
+    fi
+done
+if [ "$missing" -ne 0 ]; then
+    exit 1
+fi
+
+status=0
+
+run() {
+    name=$1
+    shift
+    echo "pre-push: $name"
+    if ! "$@"; then
+        echo "pre-push: $name failed" >&2
+        status=1
+    fi
+}
+
+all_zeros() {
+    case $1 in
+        *[!0]*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
+# Secrets in the pushed commits, so one added and removed between pushes is caught.
+while read -r local_ref local_sha remote_ref remote_sha; do
+    if all_zeros "$local_sha"; then
+        continue # a deleted ref pushes no commits
+    fi
+    if all_zeros "$remote_sha"; then
+        range="$local_sha --not --remotes"
+    elif ! git cat-file -e "$remote_sha" 2>/dev/null; then
+        echo "pre-push: $remote_ref has commits this clone hasn't fetched; run git fetch first" >&2
+        status=1
+        continue
+    else
+        range="$remote_sha..$local_sha"
+    fi
+    # gitleaks' own rules, so a .gitleaks.toml in the repo can't narrow the scan (AC-103).
+    run "gitleaks ($local_ref -> $remote_ref)" gitleaks git --redact --no-banner --config .github/scripts/gitleaks-defaults.toml --log-opts="$range" . </dev/null
+done
+
+run "Ruff" ruff check .
+run "Ruff format" ruff format --check .
+run "mypy" mypy
+run "skill check" sh scripts/check-skills.sh
+run "Semgrep" semgrep scan --config .semgrep --metrics off --error --quiet
+# Standing allowance (foundation ADR 0002): when OSV-Scanner can't reach its
+# server, as in cloud workspaces that block it, the push goes on with a warning,
+# since CI runs it on the pull request. Findings and other errors still stop it.
+osv() {
+    echo "pre-push: OSV-Scanner"
+    err=$(mktemp) || {
+        echo "pre-push: OSV-Scanner failed (no temp file)" >&2
+        status=1
+        return
+    }
+    osv-scanner scan source -r . 2>"$err"
+    code=$?
+    cat "$err" >&2
+    if [ "$code" -eq 127 ] && grep -q 'request failed: .*api\.osv\.dev' "$err"; then
+        echo "pre-push: OSV-Scanner can't reach api.osv.dev, so this push goes on without it; CI runs it on the pull request" >&2
+    elif [ "$code" -ne 0 ]; then
+        echo "pre-push: OSV-Scanner failed" >&2
+        status=1
+    fi
+    rm -f "$err"
+}
+
+osv
+run "zizmor" zizmor --offline --config .github/zizmor.yml .github/workflows
+run "scanners still catch new findings" sh .github/scripts/scanners-still-catch.sh
+run "pytest" pytest
+
+exit "$status"

@@ -1,0 +1,36 @@
+# Weekly updates, held back 7 days after release like uv's own exclude-newer.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    # Change only uv.lock; pyproject.toml keeps its lower bounds.
+    versioning-strategy: lockfile-only
+    cooldown:
+      default-days: 7
+    groups:
+      uv:
+        patterns: ["*"]
+  # Semgrep's own lockfile. pyproject.toml names a minimum version and the lock
+  # pins the exact one, so an update changes only uv.lock, which CI's
+  # tests-changed check allows.
+  - package-ecosystem: uv
+    directory: /tools/scanners
+    schedule:
+      interval: weekly
+    versioning-strategy: lockfile-only
+    cooldown:
+      default-days: 7
+    groups:
+      scanners:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

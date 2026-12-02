@@ -1,0 +1,11 @@
+# zizmor settings. Every action is pinned to a full commit SHA (bramblestack
+# Engineering Foundation, A03 supply chain). Older zizmor defaults let actions/*
+# use a tag; this policy makes hash pins explicit for every owner, whatever the
+# version. Local `./` actions can't be pinned and aren't checked; a `docker://`
+# image can't take a commit SHA either, so it must use an `@sha256:` digest,
+# checked in review.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin

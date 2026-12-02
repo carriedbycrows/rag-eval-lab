@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+# Downloaded corpus and model/index caches are rebuilt locally.
+data/raw/
+data/cache/

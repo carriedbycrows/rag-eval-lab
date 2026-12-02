@@ -1,0 +1,15 @@
+# OSV-Scanner exceptions. Each needs a reason and an expiry date (bramblestack
+# Engineering Foundation); once an exception expires the scan fails again. Each
+# one is accepted by Oskar and recorded in an ADR that its line names.
+#
+# The starter kit ships none. Its earlier eight, all on packages Semgrep
+# requires, went in v2.1.6: Semgrep has a lockfile of its own with fixed
+# versions (tools/scanners/pyproject.toml; docs/adr/0000-kit-osv-exceptions.md).
+#
+# To add one, with Oskar's approval and an ADR (the next line names the kit's
+# ADR because CI's gate-change check reads the table's name even in a comment):
+#
+# [[IgnoredVulns]] # exception: ADR-0000
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-12-31T00:00:00Z
+# reason = "why it doesn't apply here, and what removes the need for it"

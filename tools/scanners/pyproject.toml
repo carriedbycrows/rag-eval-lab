@@ -1,0 +1,33 @@
+# Semgrep, kept apart from the project's own dependencies (bramblestack Engineering
+# Foundation, v2.1.6). CI's security job and the pre-push hook install it with
+# `uv sync --locked --project tools/scanners`.
+[project]
+name = "scanners"
+version = "0"
+requires-python = ">=3.12"
+# A minimum version: uv.lock pins the exact one, and Dependabot updates only the
+# lock (v2.1.8).
+dependencies = [
+    "semgrep>=1.181.0",
+]
+
+[tool.uv]
+package = false
+exclude-newer = "7 days"
+# Semgrep requires old versions of three packages that have known vulnerabilities:
+# mcp==1.29.0 (fixed in 1.30.0; mcp 2.x breaks Semgrep, so it stays on 1.x),
+# opentelemetry-api~=1.37.0 (fixed in 1.45.2) and wcmatch~=8.3 (fixed in 11.2).
+# Semgrep uses mcp only in `semgrep mcp` and opentelemetry only in its own tracing,
+# and neither CI nor the pre-push hook runs those. With the fixed versions Semgrep
+# scans the same files with the same results, and scanners-still-catch.sh proves
+# on every run that it still refuses a new finding. Remove an override once a
+# Semgrep release allows the fixed version (docs/adr/0000-kit-osv-exceptions.md).
+override-dependencies = [
+    "mcp>=1.30.0,<2",
+    "opentelemetry-api~=1.45.2",
+    "opentelemetry-sdk~=1.45.2",
+    "opentelemetry-exporter-otlp-proto-http~=1.45.2",
+    "opentelemetry-instrumentation-requests>=0.58b0,<1",
+    "opentelemetry-instrumentation-threading>=0.58b0,<1",
+    "wcmatch>=11.2,<12",
+]

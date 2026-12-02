@@ -1,0 +1,56 @@
+[project]
+name = "rag-eval-lab"
+version = "0.1.0"
+description = "Measuring retrieval quality step by step on Swedish work-environment regulations (AFS)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[project.scripts]
+eval = "rag_eval_lab.eval:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.11",
+    "pytest>=8",
+    "pyyaml>=6",
+    "ruff>=0.6",
+    "zizmor>=1.0",
+]
+
+[tool.uv]
+exclude-newer = "7 days"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+xfail_strict = true
+addopts = "--durations=30"
+
+[tool.ruff]
+extend-exclude = ["tests/fixtures"]
+
+[tool.ruff.lint]
+extend-select = ["TID251", "C901"]
+
+# A function with more than 10 branches fails (foundation ADR 0010). No limit on length.
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"time.sleep".msg = "Use wait_ms from tests/helpers.py, which caps waits at 2 seconds (AC-12)."
+
+[tool.ruff.lint.per-file-ignores]
+"!tests/**" = ["TID251"]
+"tests/helpers.py" = ["TID251"]
+
+[tool.mypy]
+files = ["src", "tests"]
+exclude = ["^tests/fixtures/"]
+
+[[tool.mypy.overrides]]
+module = ["yaml"]
+ignore_missing_imports = true
+
+[build-system]
+requires = ["uv_build>=0.12.21,<0.13.0"]
+build-backend = "uv_build"

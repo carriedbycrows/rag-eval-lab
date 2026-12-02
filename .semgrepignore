@@ -1,0 +1,6 @@
+# This file replaces Semgrep's default ignore list.
+# The vendored rules contain the patterns they look for.
+.semgrep/
+# Installed packages, in case Semgrep ever scans untracked files.
+.venv/
+node_modules/
