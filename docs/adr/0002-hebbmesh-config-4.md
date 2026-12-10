@@ -23,7 +23,8 @@ two ways: it needs Node >= 22.5 next to Python, and it is licensed AGPL-3.0.
 - `tools/hebbmesh/retrieve.mjs` is our own code. It feeds the chunks to HebbMesh
   the way HebbMesh's own LoCoMo benchmark feeds dialogue turns, with the same
   options and learning off. Nothing is tuned for this corpus.
-- No HebbMesh code is copied into this repo, so its AGPL terms don't apply to it.
+- This repo neither copies, modifies nor distributes HebbMesh, so it does
+  nothing that triggers the AGPL's obligations on distribution or network use.
 
 ## Consequences
 

@@ -126,5 +126,5 @@ I started this knowing little more than what RAG stands for.
   all. Here it found 10 of 30, one fewer than plain BM25. On paraphrased
   questions both found 3 of 18; dense found most of them. Its tricks for
   conversations (who spoke, the turns around a message) have nothing to work
-  with in regulations, and it can't bridge "kontoret" and "kontor" either.
-  Retrieval without a model works when the question uses the document's words.
+  with in regulations. Retrieval without a model works when the question uses
+  the document's words.

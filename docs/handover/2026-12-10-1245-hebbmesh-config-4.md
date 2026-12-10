@@ -2,7 +2,7 @@
 
 ## Stage
 
-T0 experiment, building. Branch `config-4-hebbmesh`, not pushed.
+T0 experiment, building. Branch `config-4-hebbmesh`, PR #5 open; CI green.
 
 ## Done
 
@@ -17,7 +17,7 @@ T0 experiment, building. Branch `config-4-hebbmesh`, not pushed.
 
 ## State
 
-All checks green locally: pytest, ruff, ruff format, mypy. CI not run yet.
+All checks green locally and in CI: pytest, ruff, ruff format, mypy.
 The adapter tests need `node` on the CI runner (GitHub's Ubuntu image has it).
 
 ## Shortcuts
@@ -26,11 +26,17 @@ None.
 
 ## Lessons
 
-None.
+- The reviewer failed a README claim ("can't bridge kontoret and kontor") that I
+  wrote without checking: HebbMesh matches word prefixes, and "kontoret" is in
+  neither the corpus nor the questions. One-off: trace every claim about a
+  tool's behaviour to its source or a run before writing it. Report in
+  `docs/reviews/2026-12-10-pr5.md`.
 
 ## Next
 
-- Push and open a PR if Oskar wants configuration 4 kept in the public repo.
+- `README.md` on main says BM25 "never matched 'kontoret'"; that word isn't in
+  the corpus or the questions either. Fix in a separate PR.
+- Oskar merges PR #5 once the reviewer passes the fix.
 
 ## Open questions
 
