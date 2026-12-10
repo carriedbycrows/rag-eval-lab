@@ -7,6 +7,8 @@ hand-written eval set:
 1. Dense only (multilingual embedding model)
 2. Hybrid: BM25 + dense, merged with Reciprocal Rank Fusion
 3. Hybrid + cross-encoder reranker
+4. [HebbMesh](https://github.com/victormunoz-sec/hebbmesh) v1.7.0: keywords
+   plus a link graph, no model at all (with plain BM25 as a baseline row)
 
 Metrics: hit@5 and MRR@10. Everything runs locally; no paid APIs.
 
@@ -58,6 +60,7 @@ me.
 ```bash
 uv sync
 ./scripts/download-corpus.sh   # fetch the pages into data/raw/ (not committed)
+./scripts/fetch-hebbmesh.sh    # HebbMesh v1.7.0 into data/cache/ (needs Node >= 22.5)
 uv run ingest                  # data/chunks.jsonl and data/chunk-index.md
 uv run eval                    # the results table, about 9 minutes
 uv run ask                     # type a question, see what each method finds
@@ -74,9 +77,16 @@ Output of `uv run eval` on an M1 Pro (30 questions, 403 chunks):
 
 | Configuration | hit@5 | MRR@10 |
 | --- | --- | --- |
+| 0. BM25 only (baseline) | 0.367 | 0.240 |
 | 1. Dense (bge-m3) | 0.900 | 0.782 |
 | 2. Hybrid (BM25 + dense, RRF) | 0.667 | 0.495 |
 | 3. Hybrid + reranker (bge-reranker-v2-m3) | 0.967 | 0.830 |
+| 4. HebbMesh v1.7.0 (no model) | 0.333 | 0.200 |
+
+HebbMesh runs as published: the chunks are fed in the way its own LoCoMo
+benchmark feeds dialogue turns, with the same settings and learning off, and
+nothing is tuned for this corpus ([ADR-0002](docs/adr/0002-hebbmesh-config-4.md)).
+Its code is AGPL-3.0, so it is fetched at run time and never committed.
 
 BM25 is plain Okapi BM25 (k1 1.5, b 0.75) on lowercased words and numbers,
 with no Swedish stemming or compound splitting. RRF uses k=60 with equal
@@ -112,3 +122,9 @@ I started this knowing little more than what RAG stands for.
 - Retrieval never says "I don't know". I asked a nonsense question about onions
   and still got five confident answers. Give those to an AI and you get an
   answer with sources that don't back it up.
+- HebbMesh claims 74% on an English conversation benchmark with no model at
+  all. Here it found 10 of 30, one fewer than plain BM25. On paraphrased
+  questions both found 3 of 18; dense found most of them. Its tricks for
+  conversations (who spoke, the turns around a message) have nothing to work
+  with in regulations, and it can't bridge "kontoret" and "kontor" either.
+  Retrieval without a model works when the question uses the document's words.

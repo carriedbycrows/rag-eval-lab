@@ -1,7 +1,9 @@
 """Retrieval configurations: each builds a retriever from the chunks once."""
 
 import functools
+import json
 import re
+import subprocess
 from collections import Counter
 from collections.abc import Callable
 
@@ -135,5 +137,33 @@ def reranked_hybrid(
         candidates = candidates_for(question)
         scores = rerank(question, [text[c] for c in candidates])
         return [candidates[i] for i in np.argsort(-scores, kind="stable")[:TOP_K]]
+
+    return retrieve
+
+
+# Fetched by scripts/fetch-hebbmesh.sh, never committed (AGPL-3.0, ADR-0002).
+HEBBMESH_DIR = "data/cache/hebbmesh"
+HEBBMESH_ADAPTER = "tools/hebbmesh/retrieve.mjs"
+
+
+def hebbmesh(chunks: list[dict], engine_dir: str = HEBBMESH_DIR) -> Retriever:
+    """HebbMesh v1.7.0: keyword graph with spreading activation, no model (Node).
+
+    Each question runs the adapter once, which compiles the chunks afresh with
+    learning off, so no question can change the answer to another.
+    """
+    corpus = "".join(json.dumps(c, ensure_ascii=False) + "\n" for c in chunks)
+
+    def retrieve(question: str) -> list[str]:
+        result = subprocess.run(
+            ["node", "--no-warnings", HEBBMESH_ADAPTER, engine_dir, question],
+            input=corpus,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+        )
+        ids: list[str] = json.loads(result.stdout)
+        return ids[:TOP_K]
 
     return retrieve

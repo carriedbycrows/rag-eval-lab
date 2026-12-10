@@ -201,3 +201,46 @@ def test_reranker_only_sees_the_top_hybrid_candidates():
     )
     assert seen == [RERANK_DEPTH]
     assert "unseen" not in ranked
+
+
+# A stand-in for HebbMesh's engine: ranks the milestone lines in reverse order
+# and refuses to run with learning on, so these tests need Node but not HebbMesh.
+FAKE_ENGINE = """
+import fs from 'node:fs';
+export function compileNetwork(dir, options) {
+  const lines = fs.readFileSync(dir + '/milestones.md', 'utf8')
+    .split('\\n').filter((l) => l.startsWith('- ['));
+  return { lines, options };
+}
+export function activateNetworkInMemory(net, query, options) {
+  if (options.reinforce !== false) throw new Error('learning must be off');
+  if (!net.options.fresh || !net.options.noPersist) throw new Error('must not reuse or save state');
+  return { winners: net.lines.map((_, i) => ({ code: `HITO-${i + 1}` })).reverse() };
+}
+"""
+
+
+def fake_hebbmesh(tmp_path) -> str:
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "engine_v1.7.mjs").write_text(FAKE_ENGINE, encoding="utf-8")
+    return str(tmp_path)
+
+
+def test_hebbmesh_maps_its_ranking_back_to_chunk_ids(tmp_path):
+    chunks = [
+        chunk("afs-2023-1:1§", "Rast | paus.\nNy rad."),
+        chunk("afs-2023-1:2§", "Dörr."),
+        chunk("afs-2023-1:3§", "Ramp."),
+    ]
+    retrieve = retrievers.hebbmesh(chunks, engine_dir=fake_hebbmesh(tmp_path))
+    assert retrieve("Hur ska en dörr fungera?") == [
+        "afs-2023-1:3§",
+        "afs-2023-1:2§",
+        "afs-2023-1:1§",
+    ]
+
+
+def test_hebbmesh_returns_at_most_top_k_ids(tmp_path):
+    chunks = [chunk(f"c{i}", f"Text {i}.") for i in range(TOP_K + 5)]
+    retrieve = retrievers.hebbmesh(chunks, engine_dir=fake_hebbmesh(tmp_path))
+    assert len(retrieve("Vad gäller?")) == TOP_K

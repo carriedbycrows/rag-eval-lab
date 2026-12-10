@@ -8,7 +8,14 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-from rag_eval_lab.retrievers import Retriever, dense, hybrid, reranked_hybrid
+from rag_eval_lab.retrievers import (
+    Retriever,
+    bm25,
+    dense,
+    hebbmesh,
+    hybrid,
+    reranked_hybrid,
+)
 
 CHUNKS_PATH = Path("data/chunks.jsonl")
 QUESTIONS_PATH = Path("eval/questions.jsonl")
@@ -59,9 +66,11 @@ def stub(chunks: list[dict]) -> Retriever:
 
 
 CONFIGS: dict[str, Config] = {
+    "0. BM25 only (baseline)": bm25,
     "1. Dense (bge-m3)": dense,
     "2. Hybrid (BM25 + dense, RRF)": hybrid,
     "3. Hybrid + reranker (bge-reranker-v2-m3)": reranked_hybrid,
+    "4. HebbMesh v1.7.0 (no model)": hebbmesh,
 }
 
 
