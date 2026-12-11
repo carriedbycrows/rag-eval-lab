@@ -16,6 +16,7 @@ ingest = "rag_eval_lab.ingest:main"
 eval = "rag_eval_lab.eval:main"
 ask = "rag_eval_lab.ask:main"
 answer = "rag_eval_lab.answer:main"
+locomo = "rag_eval_lab.locomo:main"
 
 [dependency-groups]
 dev = [

@@ -67,6 +67,8 @@ uv sync
 uv run ingest                  # data/chunks.jsonl and data/chunk-index.md
 uv run eval                    # the results table, about 9 minutes
 uv run ask                     # type a question, see what each method finds
+./scripts/fetch-locomo.sh       # LoCoMo-10 into data/cache/ (not committed)
+uv run locomo                  # configurations 0-4 on LoCoMo, about an hour
 ```
 
 `uv run ask` loads the models once (about a minute), then shows the top 5
@@ -139,6 +141,54 @@ those out. Claude grades Claude here, so treat the grounded column as a
 second opinion, not proof. Every answer and its grade is in
 [data/answers.jsonl](data/answers.jsonl).
 
+## LoCoMo: the same searches on English conversations
+
+HebbMesh reports 74.3% hit@5 on [LoCoMo-10](https://github.com/snap-research/locomo)
+(Maharana et al., "Evaluating Very Long-Term Conversational Memory of LLM
+Agents", ACL 2024): 10 long English chats between two people, with 1,982
+questions whose answers sit in known dialogue turns. `uv run locomo` runs
+configurations 0–4 on it by HebbMesh's own protocol
+([ADR-0004](docs/adr/0004-locomo-retrieval-run.md)):
+
+- every question with evidence, in all five categories (multi-hop, temporal,
+  open-domain, single-hop, adversarial), searching only its own conversation;
+- one chunk per turn, written `(date) Speaker: text [image: caption]`;
+- hit@5 when any evidence turn is in the top 5; recall@5 is the share of a
+  question's evidence turns in the top 5.
+
+Nothing is tuned for LoCoMo. `uv run locomo 0 4` runs only the
+configurations named.
+
+**Licence.** LoCoMo is CC BY-NC 4.0 (non-commercial, with attribution).
+`scripts/fetch-locomo.sh` downloads it at a pinned commit and checksum, and
+it is never committed here.
+
+### LoCoMo results
+
+Output of `uv run locomo` on an M1 Pro, 2026-12-11 (1,982 questions, 5,882
+turns; category columns are hit@5):
+
+| Configuration | hit@5 | recall@5 | MRR@10 | Multi-hop | Temporal | Open-domain | Single-hop | Adversarial |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0. BM25 only (baseline) | 0.526 | 0.484 | 0.395 | 0.319 | 0.586 | 0.272 | 0.579 | 0.565 |
+| 1. Dense (bge-m3) | 0.575 | 0.520 | 0.424 | 0.578 | 0.692 | 0.391 | 0.659 | 0.368 |
+| 2. Hybrid (BM25 + dense, RRF) | 0.622 | 0.568 | 0.462 | 0.521 | 0.738 | 0.348 | 0.687 | 0.534 |
+| 3. Hybrid + reranker (bge-reranker-v2-m3) | 0.805 | 0.748 | 0.681 | 0.794 | 0.850 | 0.543 | 0.869 | 0.713 |
+| 4. HebbMesh v1.7.0 (no model) | 0.743 | 0.689 | 0.555 | 0.603 | 0.720 | 0.446 | 0.794 | 0.812 |
+
+Questions per category: multi-hop 282, temporal 321, open-domain 92,
+single-hop 841, adversarial 446.
+
+HebbMesh's row matches all five LoCoMo numbers in its own README that we also
+measure, to the decimal: 74.3% hit@5, 68.9% recall@5, MRR 0.555, 60.3%
+multi-hop and 44.6% open-domain. (Its 81.5% hit@10 we don't measure.)
+So its claim holds, and our adapter feeds it the same input as its benchmark.
+
+The run took about 52 minutes: reranker 1,880 s, HebbMesh 906 s, dense 167 s,
+hybrid 155 s, BM25 1 s. HebbMesh is slow here only because our adapter starts
+Node and rebuilds the graph for every question; its own benchmark reports
+5.79 ms per question.
+
 ## What I learned
 
 I started this knowing little more than what RAG stands for.
@@ -172,3 +222,14 @@ I started this knowing little more than what RAG stands for.
   conversations (who spoke, the turns around a message) have nothing to work
   with in regulations. Retrieval without a model works when the question uses
   the document's words.
+- Then I ran HebbMesh on the English conversations it was built for, and
+  got its 74.3% to the decimal. On chat it beat dense and hybrid search
+  with no model at all, and was the best of all five on the trick
+  (adversarial) questions. On my regulations it got 33%. A benchmark score
+  belongs to its dataset, not to the method.
+- The reranker still won overall on LoCoMo (80.5% against HebbMesh's
+  74.3%), and in every question type except adversarial.
+- The order of the cheaper methods flipped between datasets. On Swedish
+  regulations dense beat hybrid (0.90 against 0.67). On English chat hybrid
+  beat dense (0.62 against 0.58), and plain BM25 came close (0.53). One
+  benchmark can't tell you which search suits your own data.
