@@ -10,7 +10,10 @@ hand-written eval set:
 4. [HebbMesh](https://github.com/victormunoz-sec/hebbmesh) v1.7.0: keywords
    plus a link graph, no model at all (with plain BM25 as a baseline row)
 
-Metrics: hit@5 and MRR@10. Everything runs locally; no paid APIs.
+Metrics: hit@5 and MRR@10. Retrieval runs locally with no paid APIs. A
+separate step, `uv run answer`, has Claude write and grade answers from the
+retrieved paragraphs; that one uses the paid Claude API
+([ADR-0003](docs/adr/0003-claude-api-for-answers.md)).
 
 ## Why
 
@@ -71,6 +74,22 @@ paragraphs from BM25, dense, hybrid and hybrid + reranker for each question
 you type. Type an eval id such as `q14` to run that question with its right
 answer marked ✓.
 
+### Answers (paid)
+
+```bash
+ant auth login                 # once; or set ANTHROPIC_API_KEY in your shell
+uv run answer                  # answers + grades for BM25 and hybrid + reranker
+```
+
+For each question, Claude (Opus 5.5) gets the top 5 paragraphs and answers
+from those alone, citing paragraph ids, or replies "Jag vet inte". A second
+Claude call grades the answer against the paragraph that really holds it:
+correct, partly or wrong, and grounded (every claim backed by the paragraphs it
+was given). [eval/unanswerable.jsonl](eval/unanswerable.jsonl) adds 4
+questions the regulations can't answer, where "Jag vet inte" is the only right
+reply. The run prints its token count and an estimated cost, and writes every
+answer to `data/answers.jsonl`.
+
 ## Results
 
 Output of `uv run eval` on an M1 Pro (30 questions, 403 chunks):
@@ -104,6 +123,22 @@ the Hugging Face cache, never into this repo:
 A full `uv run eval` takes about 9 minutes on an M1 Pro, most of it the
 reranker.
 
+### Answers
+
+Output of `uv run answer` on 2026-12-11 (30 questions with an answer, 4
+without; Claude Opus 5.5 answers and grades). The run cost about $1.83.
+
+| Search | Correct | Partly | Wrong | Grounded | Said "Jag vet inte" when it should | Errors |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0. BM25 only | 11/30 | 0/30 | 19/30 | 12/12 | 4/4 | 0 |
+| 3. Hybrid + reranker | 26/30 | 3/30 | 1/30 | 30/30 | 4/4 | 0 |
+
+"Wrong" includes saying "Jag vet inte" to a question that has an answer: 18 of
+BM25's 19. Grounded counts only the answers that were graded, so it leaves
+those out. Claude grades Claude here, so treat the grounded column as a
+second opinion, not proof. Every answer and its grade is in
+[data/answers.jsonl](data/answers.jsonl).
+
 ## What I learned
 
 I started this knowing little more than what RAG stands for.
@@ -120,8 +155,17 @@ I started this knowing little more than what RAG stands for.
 - The reranker reads the question and each paragraph together. It got the best
   score (0.97), but a full run took several times longer.
 - Retrieval never says "I don't know". I asked a nonsense question about onions
-  and still got five confident answers. Give those to an AI and you get an
-  answer with sources that don't back it up.
+  and still got five confident answers. I expected an AI given those to make
+  up an answer with sources that don't back it up. When I added that step, it
+  didn't: told to answer only from the paragraphs, Claude said "Jag vet inte"
+  to all four trick questions, and to 18 real questions where BM25 had found
+  the wrong paragraphs.
+- The answers were exactly as good as the search. BM25 found the right
+  paragraph for 11 questions, and Claude answered those same 11 correctly.
+  The reranker found 29, and gave 26 correct answers and 3 half-answers.
+- The 3 half-answers taught me something about my own metric. Each question
+  needed two paragraphs, and the search found only one. hit@5 counts that as
+  a hit, so it made the reranker look better than the answers turned out.
 - HebbMesh claims 74% on an English conversation benchmark with no model at
   all. Here it found 10 of 30, one fewer than plain BM25. On paraphrased
   questions both found 3 of 18; dense found most of them. Its tricks for
