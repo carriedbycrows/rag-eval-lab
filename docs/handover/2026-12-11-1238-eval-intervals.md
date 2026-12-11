@@ -32,6 +32,12 @@ as a hit (`test_hits_by_kind_counts_hits_and_questions_per_kind`); the
 interval's upper bound dropped from the table
 (`test_table_shows_counts_interval_and_each_kind`).
 
+The reviewer's first round failed one README sentence (it said the run shows
+plain hybrid worse than dense, though their intervals overlap); the sentence
+is softened. Its surviving mutations led to three test changes: kinds given
+out of order, a seed that changes the interval, and a test for `summarize`.
+Still unpinned: the 95% level itself, and hit@5 against hit@10 in `judge`.
+
 ## Shortcuts
 
 None new.
@@ -54,7 +60,7 @@ None.
 
 - The repo pins Foundation v2.1.10; the skill loaded in this session was
   v2.1.12. The two SKILL.md bodies were identical (diff run), so work went on
-  and Oskar was told. Decision: none needed.
+  and Oskar was told. Decision: one-off.
 
 ## Open questions
 

@@ -112,8 +112,9 @@ questions were written to avoid them.
 - **30 questions is few.** One question moves hit@5 by 0.033. Dense (27) and
   hybrid + reranker (29) differ by two questions and their intervals overlap,
   so this run can't say the reranker is better at finding the paragraph. The
-  gaps it can show are the big ones: BM25 and HebbMesh against dense, and
-  plain hybrid against dense.
+  gaps it can show are the big ones: BM25 and HebbMesh against dense. Plain
+  hybrid against dense (20 against 27) sits in between: the intervals overlap
+  a little, so read it as likely, not settled.
 - **A model wrote the questions.** Gemini drafted them from the paragraphs, and
   18 of 30 were written to share few words with the text. That favours
   meaning-based search and counts against keyword search. Real questions from

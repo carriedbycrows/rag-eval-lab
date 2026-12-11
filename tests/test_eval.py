@@ -14,6 +14,7 @@ from rag_eval_lab.eval import (
     reciprocal_rank,
     score,
     stub,
+    summarize,
 )
 
 
@@ -81,14 +82,13 @@ def test_judge_gives_one_hit_and_reciprocal_rank_per_question():
 
 def test_hits_by_kind_counts_hits_and_questions_per_kind():
     questions = [
+        {"kind": "paraphrase"},
         {"kind": "exact"},
         {"kind": "paraphrase"},
-        {"kind": "paraphrase"},
     ]
-    assert hits_by_kind([1.0, 0.0, 1.0], questions) == {
-        "exact": (1, 1),
-        "paraphrase": (1, 2),
-    }
+    by_kind = hits_by_kind([0.0, 1.0, 1.0], questions)
+    assert by_kind == {"exact": (1, 1), "paraphrase": (1, 2)}
+    assert list(by_kind) == ["exact", "paraphrase"]
 
 
 def test_bootstrap_interval_has_no_width_when_every_question_agrees():
@@ -101,6 +101,23 @@ def test_bootstrap_interval_surrounds_the_mean_and_repeats_exactly():
     low, high = bootstrap_interval(hits)
     assert 0.7 < low < 0.9 < high <= 1.0
     assert bootstrap_interval(hits) == (low, high)
+
+
+def test_bootstrap_interval_depends_on_the_seed_only_through_the_draws():
+    hits = [0.1 * i for i in range(30)]
+    assert bootstrap_interval(hits, seed=0) == bootstrap_interval(hits, seed=0)
+    assert bootstrap_interval(hits, seed=0) != bootstrap_interval(hits, seed=1)
+
+
+def test_summarize_carries_counts_kinds_interval_and_mrr_to_the_table():
+    questions = [{"kind": "exact"}, {"kind": "paraphrase"}, {"kind": "paraphrase"}]
+    judged = [(1.0, 1.0), (0.0, 0.0), (1.0, 0.5)]
+    summary = summarize(judged, questions)
+    assert summary["hits"] == 2
+    assert summary["n"] == 3
+    assert summary["kinds"] == {"exact": (1, 1), "paraphrase": (1, 2)}
+    assert summary["interval"] == bootstrap_interval([1.0, 0.0, 1.0])
+    assert summary["mrr@10"] == pytest.approx(0.5)
 
 
 def test_bootstrap_interval_narrows_with_more_questions():
