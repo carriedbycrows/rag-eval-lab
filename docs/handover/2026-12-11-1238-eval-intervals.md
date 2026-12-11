@@ -24,7 +24,7 @@ T0 experiment, building. Branch `claude/eval-intervals`.
 
 I ran `uv run eval` on Oskar's Mac on 2026-12-11 with this branch's code: the
 hit@5 and MRR@10 values match the README on main exactly, and the README table
-is that run's output. pytest (68 passed), ruff, ruff format and mypy green
+is that run's output. pytest (70 passed after the review fixes), ruff, ruff format and mypy green
 locally. Mutation checks, each making the named test fail: percentiles set to
 [50, 50] (`test_bootstrap_interval_surrounds_the_mean_and_repeats_exactly`,
 `test_bootstrap_interval_narrows_with_more_questions`); every question counted
