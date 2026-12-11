@@ -5,6 +5,7 @@ description = "Measuring retrieval quality step by step on Swedish work-environm
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "anthropic==2.17.0",
     "numpy==2.5.5",
     "sentence-transformers==6.3.0",
     "torch==2.15.0",
@@ -14,6 +15,7 @@ dependencies = [
 ingest = "rag_eval_lab.ingest:main"
 eval = "rag_eval_lab.eval:main"
 ask = "rag_eval_lab.ask:main"
+answer = "rag_eval_lab.answer:main"
 
 [dependency-groups]
 dev = [
