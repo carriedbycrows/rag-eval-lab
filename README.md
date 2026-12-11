@@ -96,13 +96,36 @@ answer to `data/answers.jsonl`.
 
 Output of `uv run eval` on an M1 Pro (30 questions, 403 chunks):
 
-| Configuration | hit@5 | MRR@10 |
-| --- | --- | --- |
-| 0. BM25 only (baseline) | 0.367 | 0.240 |
-| 1. Dense (bge-m3) | 0.900 | 0.782 |
-| 2. Hybrid (BM25 + dense, RRF) | 0.667 | 0.495 |
-| 3. Hybrid + reranker (bge-reranker-v2-m3) | 0.967 | 0.830 |
-| 4. HebbMesh v1.7.0 (no model) | 0.333 | 0.200 |
+| Configuration | hit@5 | 95% interval | exact | paraphrase | MRR@10 |
+| --- | --- | --- | --- | --- | --- |
+| 0. BM25 only (baseline) | 11/30 (0.367) | 0.20 to 0.53 | 8/12 | 3/18 | 0.240 |
+| 1. Dense (bge-m3) | 27/30 (0.900) | 0.77 to 1.00 | 11/12 | 16/18 | 0.782 |
+| 2. Hybrid (BM25 + dense, RRF) | 20/30 (0.667) | 0.50 to 0.83 | 11/12 | 9/18 | 0.495 |
+| 3. Hybrid + reranker (bge-reranker-v2-m3) | 29/30 (0.967) | 0.90 to 1.00 | 12/12 | 17/18 | 0.830 |
+| 4. HebbMesh v1.7.0 (no model) | 10/30 (0.333) | 0.17 to 0.50 | 7/12 | 3/18 | 0.200 |
+
+The 95% interval is a bootstrap: the 30 questions are redrawn with replacement
+10,000 times, and the interval holds the middle 95% of the scores that come
+out. "exact" questions use the regulation's own words or numbers; "paraphrase"
+questions were written to avoid them.
+
+### Limits
+
+- **30 questions is few.** One question moves hit@5 by 0.033. Dense (27) and
+  hybrid + reranker (29) differ by two questions and their intervals overlap,
+  so this run can't say the reranker is better at finding the paragraph. The
+  gaps it can show are the big ones: BM25 and HebbMesh against dense. Plain
+  hybrid against dense (20 against 27) sits in between: the intervals overlap
+  a little, so read it as likely, not settled.
+- **A model wrote the questions.** Gemini drafted them from the paragraphs, and
+  18 of 30 were written to share few words with the text. That favours
+  meaning-based search and counts against keyword search. Real questions from
+  people at work would have a different mix.
+- **BM25 is untuned.** It has no Swedish stop-word list, stemming or compound
+  splitting. The hybrid result says what happens when this BM25 is added to
+  dense, not what hybrid search can do. I chose not to tune it after seeing
+  the scores, because the same 30 questions would then be both the tuning set
+  and the test.
 
 HebbMesh runs as published: the chunks are fed in the way its own LoCoMo
 benchmark feeds dialogue turns, with the same settings and learning off, and
@@ -199,11 +222,16 @@ I started this knowing little more than what RAG stands for.
 - Meaning-based search (dense) was good with everyday Swedish and bad with
   numbers. It mixed up AFS 2023:2 and AFS 2023:3. Keyword search (BM25) only
   finds exact words, so "kontoret" never matched "kontor" in the regulation.
-- I expected two search methods together to beat one. They didn't. Adding BM25
-  to dense dropped hit@5 from 0.90 to 0.67, because small words like "får" and
-  "på" pushed unrelated paragraphs up the keyword list.
-- The reranker reads the question and each paragraph together. It got the best
-  score (0.97), but a full run took several times longer.
+- I expected two search methods together to beat one. Here they didn't. Adding
+  BM25 to dense dropped hit@5 from 27 to 20 of 30, all of it on paraphrased
+  questions (16 of 18 down to 9), because small words like "får" and "på"
+  pushed unrelated paragraphs up the keyword list. That is a weakness of my
+  plain BM25 (no stop-word list), not proof that hybrid search is worse.
+- The reranker reads the question and each paragraph together. It found 29 of
+  30 against dense's 27, which is too small a gap to call on 30 questions, and
+  a full run took several times longer.
+- A score without its question count misleads. 0.90 against 0.97 looked like a
+  result until I saw it was two questions.
 - Retrieval never says "I don't know". I asked a nonsense question about onions
   and still got five confident answers. I expected an AI given those to make
   up an answer with sources that don't back it up. When I added that step, it
