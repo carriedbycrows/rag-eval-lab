@@ -1,5 +1,8 @@
 """Score each retrieval configuration on the eval set: hit@5 and MRR@10.
 
+hit@5 is also shown per kind of question and with a bootstrap 95% interval,
+so a difference of a question or two isn't read as a finding.
+
 A configuration is built once from the chunks and returns a retriever: a
 function from a question to chunk ids, best first.
 """
@@ -7,6 +10,8 @@ function from a question to chunk ids, best first.
 import json
 from collections.abc import Callable
 from pathlib import Path
+
+import numpy as np
 
 from rag_eval_lab.retrievers import (
     Retriever,
@@ -51,13 +56,62 @@ def reciprocal_rank(ranked: list[str], expected: list[str], k: int) -> float:
     return 0.0
 
 
-def score(retriever: Retriever, questions: list[dict]) -> dict[str, float]:
-    hits = mrr = 0.0
+def judge(retriever: Retriever, questions: list[dict]) -> list[tuple[float, float]]:
+    """One (hit@5, reciprocal rank@10) pair per question, in order."""
+    judged = []
     for q in questions:
         ranked = retriever(q["question"])
-        hits += hit_at(ranked, q["expected"], k=5)
-        mrr += reciprocal_rank(ranked, q["expected"], k=10)
-    return {"hit@5": hits / len(questions), "mrr@10": mrr / len(questions)}
+        judged.append(
+            (
+                hit_at(ranked, q["expected"], k=5),
+                reciprocal_rank(ranked, q["expected"], k=10),
+            )
+        )
+    return judged
+
+
+def score(retriever: Retriever, questions: list[dict]) -> dict[str, float]:
+    judged = judge(retriever, questions)
+    return {
+        "hit@5": sum(h for h, _ in judged) / len(judged),
+        "mrr@10": sum(r for _, r in judged) / len(judged),
+    }
+
+
+def hits_by_kind(
+    hits: list[float], questions: list[dict]
+) -> dict[str, tuple[int, int]]:
+    """(hits, questions) for each kind of question, kinds in alphabetical order."""
+    kinds: dict[str, tuple[int, int]] = {}
+    for hit, q in zip(hits, questions, strict=True):
+        found, total = kinds.get(q["kind"], (0, 0))
+        kinds[q["kind"]] = (found + int(hit), total + 1)
+    return dict(sorted(kinds.items()))
+
+
+def bootstrap_interval(
+    hits: list[float], resamples: int = 10_000, seed: int = 0
+) -> tuple[float, float]:
+    """95% interval for the mean: redraw the questions with replacement.
+
+    The seed is fixed so the same hits always give the same interval.
+    """
+    values = np.array(hits)
+    rng = np.random.default_rng(seed)
+    draws = rng.integers(0, len(values), size=(resamples, len(values)))
+    low, high = np.percentile(values[draws].mean(axis=1), [2.5, 97.5])
+    return float(low), float(high)
+
+
+def summarize(judged: list[tuple[float, float]], questions: list[dict]) -> dict:
+    hits = [h for h, _ in judged]
+    return {
+        "hits": int(sum(hits)),
+        "n": len(hits),
+        "interval": bootstrap_interval(hits),
+        "kinds": hits_by_kind(hits, questions),
+        "mrr@10": sum(r for _, r in judged) / len(judged),
+    }
 
 
 def stub(chunks: list[dict]) -> Retriever:
@@ -74,10 +128,20 @@ CONFIGS: dict[str, Config] = {
 }
 
 
-def format_table(rows: list[tuple[str, dict[str, float]]]) -> str:
-    lines = ["| Configuration | hit@5 | MRR@10 |", "| --- | --- | --- |"]
+def format_table(rows: list[tuple[str, dict]]) -> str:
+    kinds = list(rows[0][1]["kinds"])
+    head = ["Configuration", "hit@5", "95% interval", *kinds, "MRR@10"]
+    lines = ["| " + " | ".join(head) + " |", "|" + " --- |" * len(head)]
     for name, s in rows:
-        lines.append(f"| {name} | {s['hit@5']:.3f} | {s['mrr@10']:.3f} |")
+        low, high = s["interval"]
+        cells = [
+            name,
+            f"{s['hits']}/{s['n']} ({s['hits'] / s['n']:.3f})",
+            f"{low:.2f} to {high:.2f}",
+            *(f"{found}/{total}" for found, total in s["kinds"].values()),
+            f"{s['mrr@10']:.3f}",
+        ]
+        lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
 
@@ -85,5 +149,8 @@ def main() -> None:
     chunks = load_jsonl(CHUNKS_PATH)
     questions = load_questions(QUESTIONS_PATH, {c["id"] for c in chunks})
     print(f"{len(questions)} questions, {len(chunks)} chunks\n")
-    rows = [(name, score(build(chunks), questions)) for name, build in CONFIGS.items()]
+    rows = [
+        (name, summarize(judge(build(chunks), questions), questions))
+        for name, build in CONFIGS.items()
+    ]
     print(format_table(rows))

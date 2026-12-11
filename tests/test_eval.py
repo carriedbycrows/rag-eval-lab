@@ -5,8 +5,11 @@ import json
 import pytest
 
 from rag_eval_lab.eval import (
+    bootstrap_interval,
     format_table,
     hit_at,
+    hits_by_kind,
+    judge,
     load_questions,
     reciprocal_rank,
     score,
@@ -67,10 +70,55 @@ def test_question_without_expected_chunks_fails_loudly(tmp_path):
         load_questions(path, chunk_ids={"a"})
 
 
-def test_table_is_markdown_with_three_decimals():
-    table = format_table([("Dense", {"hit@5": 0.5, "mrr@10": 1 / 3})])
-    assert table.splitlines() == [
-        "| Configuration | hit@5 | MRR@10 |",
-        "| --- | --- | --- |",
-        "| Dense | 0.500 | 0.333 |",
+def test_judge_gives_one_hit_and_reciprocal_rank_per_question():
+    questions = [
+        {"question": "q1", "expected": ["a"]},
+        {"question": "q2", "expected": ["z"]},
+    ]
+    retriever = {"q1": ["b", "a"], "q2": ["b", "c"]}.__getitem__
+    assert judge(retriever, questions) == [(1.0, 0.5), (0.0, 0.0)]
+
+
+def test_hits_by_kind_counts_hits_and_questions_per_kind():
+    questions = [
+        {"kind": "exact"},
+        {"kind": "paraphrase"},
+        {"kind": "paraphrase"},
+    ]
+    assert hits_by_kind([1.0, 0.0, 1.0], questions) == {
+        "exact": (1, 1),
+        "paraphrase": (1, 2),
+    }
+
+
+def test_bootstrap_interval_has_no_width_when_every_question_agrees():
+    assert bootstrap_interval([1.0] * 30) == (1.0, 1.0)
+    assert bootstrap_interval([0.0] * 30) == (0.0, 0.0)
+
+
+def test_bootstrap_interval_surrounds_the_mean_and_repeats_exactly():
+    hits = [1.0] * 27 + [0.0] * 3
+    low, high = bootstrap_interval(hits)
+    assert 0.7 < low < 0.9 < high <= 1.0
+    assert bootstrap_interval(hits) == (low, high)
+
+
+def test_bootstrap_interval_narrows_with_more_questions():
+    low30, high30 = bootstrap_interval([1.0] * 27 + [0.0] * 3)
+    low300, high300 = bootstrap_interval([1.0] * 270 + [0.0] * 30)
+    assert high300 - low300 < high30 - low30
+
+
+def test_table_shows_counts_interval_and_each_kind():
+    row = {
+        "hits": 27,
+        "n": 30,
+        "interval": (0.8, 1.0),
+        "kinds": {"exact": (12, 12), "paraphrase": (15, 18)},
+        "mrr@10": 1 / 3,
+    }
+    assert format_table([("Dense", row)]).splitlines() == [
+        "| Configuration | hit@5 | 95% interval | exact | paraphrase | MRR@10 |",
+        "| --- | --- | --- | --- | --- | --- |",
+        "| Dense | 27/30 (0.900) | 0.80 to 1.00 | 12/12 | 15/18 | 0.333 |",
     ]
