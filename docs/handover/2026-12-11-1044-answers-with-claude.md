@@ -2,7 +2,8 @@
 
 ## Stage
 
-T0 experiment, building. Branch `claude/relaxed-jepsen-5f38db`, not yet pushed.
+T0 experiment, building. Branch `claude/relaxed-jepsen-5f38db`, open as PR #6;
+CI green (gates, security, test).
 
 ## Done
 
@@ -14,11 +15,14 @@ T0 experiment, building. Branch `claude/relaxed-jepsen-5f38db`, not yet pushed.
   BM25 and from hybrid + reranker, Opus 5.5 answers citing ids or "Jag vet
   inte.", a second call grades correct/partly/wrong and grounded.
 - `eval/unanswerable.jsonl`: 4 questions whose key words (minimilön, lök,
-  körkort, föräldrapenning) never appear as words in the corpus. Other words
-  do ("barn", "dagar", "köra"), so u03 and u04 are near misses on purpose.
+  körkort, föräldrapenning) never appear as whole words in `data/chunks.jsonl`
+  (whole-word count by script, repeated by the reviewer). Other words do
+  ("barn" 25, "dagar" 16, "köra" 1), so u03 and u04 are near misses on purpose.
 - `tests/test_answer.py`: 13 tests against a fake client; CI never calls the API.
 - A failed call (API error, refusal, cut-off or bad grader JSON) becomes an
-  `error` row and is counted, so one bad call cannot lose a paid run.
+  `error` row and is counted, so one bad call cannot lose a paid run. Checked
+  by `test_failed_call_becomes_an_error_row_and_keeps_the_tokens_spent` and
+  `test_api_failure_and_bad_grader_json_also_become_error_rows`.
 - Oskar reported that he installed `ant`, signed in, and `ant models list` works.
 
 ## State
@@ -53,7 +57,9 @@ README; Oskar edits the lessons.
 ## Lessons
 
 - The first review failed on three records I wrote without checking (a spend
-  limit, a sign-in, a file name). Write what was seen, and say who saw it.
+  limit, a sign-in, a file name), and the third on a stale PR body. It is the
+  same lesson as 2026-12-10's: write only what was seen, and say who saw it.
+  Decision: memory, since it has now recurred across two sessions.
 
 ## Open questions
 
