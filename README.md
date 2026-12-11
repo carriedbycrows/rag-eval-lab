@@ -185,9 +185,9 @@ multi-hop and 44.6% open-domain. (Its 81.5% hit@10 we don't measure.)
 So its claim holds, and our adapter feeds it the same input as its benchmark.
 
 The run took about 52 minutes: reranker 1,880 s, HebbMesh 906 s, dense 167 s,
-hybrid 155 s, BM25 1 s. HebbMesh is slow here only because our adapter starts
-Node and rebuilds the graph for every question; its own benchmark reports
-5.79 ms per question.
+hybrid 155 s, BM25 1 s. Our adapter starts Node and rebuilds HebbMesh's graph
+for every question, which likely accounts for most of HebbMesh's time; that is
+not measured. HebbMesh's own benchmark requires under 10 ms per question.
 
 ## What I learned
 
